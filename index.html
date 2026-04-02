@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grid — CSS Grid Layout Builder</title>
+<meta name="description" content="Visual CSS Grid layout builder. Design grid layouts interactively and export clean CSS code.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⊞</text></svg>">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f0f13;--surface:#1a1a22;--surface2:#24242f;--border:#2e2e3a;
+    --text:#e4e4ed;--text2:#9494a8;--accent:#7c5cfc;--accent2:#a78bfa;
+    --green:#34d399;--red:#f87171;--yellow:#fbbf24;--blue:#60a5fa;
+    --radius:10px;--font:'Inter',system-ui,-apple-system,sans-serif;
+  }
+  html{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.5}
+  body{min-height:100vh;display:flex;flex-direction:column}
+
+  /* Header */
+  header{padding:1.25rem 2rem;display:flex;align-items:center;gap:1rem;border-bottom:1px solid var(--border);background:var(--surface)}
+  header h1{font-size:1.25rem;font-weight:700;letter-spacing:-0.02em}
+  header h1 span{color:var(--accent2)}
+  header .tag{font-size:.7rem;padding:.2rem .5rem;border-radius:4px;background:var(--accent);color:#fff;font-weight:600;letter-spacing:.04em}
+
+  /* Layout */
+  .app{display:flex;flex:1;overflow:hidden}
+  .sidebar{width:320px;min-width:320px;background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:1.5rem;display:flex;flex-direction:column;gap:1.5rem}
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .canvas-wrap{flex:1;padding:2rem;overflow:auto;display:flex;align-items:start;justify-content:center}
+  .code-panel{height:260px;min-height:160px;background:var(--surface);border-top:1px solid var(--border);display:flex;flex-direction:column}
+
+  /* Section */
+  .section{display:flex;flex-direction:column;gap:.75rem}
+  .section-title{font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text2)}
+
+  /* Controls */
+  label{font-size:.8rem;color:var(--text2);display:flex;flex-direction:column;gap:.3rem}
+  label.row{flex-direction:row;align-items:center;gap:.6rem}
+  input[type="text"],input[type="number"],select{
+    background:var(--surface2);border:1px solid var(--border);border-radius:6px;
+    padding:.5rem .6rem;color:var(--text);font-size:.85rem;outline:none;width:100%;
+    transition:border-color .15s}
+  input:focus,select:focus{border-color:var(--accent)}
+  input[type="number"]{width:70px}
+
+  .row-group{display:flex;gap:.5rem;align-items:end}
+  .row-group label{flex:1}
+
+  /* Buttons */
+  button{cursor:pointer;border:none;font-family:inherit;font-size:.8rem;font-weight:600;border-radius:6px;padding:.5rem 1rem;transition:all .15s}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{background:var(--accent2)}
+  .btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border)}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--text)}
+  .btn-sm{padding:.35rem .65rem;font-size:.75rem}
+  .btn-danger{background:var(--red);color:#fff}
+  .btn-danger:hover{opacity:.85}
+  .btn-row{display:flex;gap:.4rem;flex-wrap:wrap}
+
+  /* Items list */
+  .item-list{display:flex;flex-direction:column;gap:.4rem;max-height:200px;overflow-y:auto}
+  .item-chip{
+    display:flex;align-items:center;gap:.5rem;padding:.4rem .6rem;
+    background:var(--surface2);border-radius:6px;font-size:.8rem;border:1px solid var(--border)}
+  .item-chip .color{width:14px;height:14px;border-radius:4px;flex-shrink:0}
+  .item-chip .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item-chip button{background:none;color:var(--text2);padding:2px;font-size:.9rem}
+  .item-chip button:hover{color:var(--red)}
+
+  /* Grid Canvas */
+  .grid-canvas{
+    display:grid;border:2px dashed var(--border);border-radius:var(--radius);
+    min-width:300px;min-height:200px;background:var(--surface);position:relative;
+    transition:all .3s}
+  .grid-item{
+    border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-size:.8rem;font-weight:600;color:#fff;position:relative;min-height:40px;
+    cursor:pointer;transition:all .15s;border:2px solid transparent}
+  .grid-item:hover{opacity:.85;transform:scale(1.02)}
+  .grid-item.selected{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+  .grid-item .item-label{pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+
+  /* Code Panel */
+  .code-header{display:flex;align-items:center;gap:1rem;padding:.75rem 1.25rem;border-bottom:1px solid var(--border)}
+  .code-header h3{font-size:.8rem;font-weight:600;color:var(--text2)}
+  .code-tabs{display:flex;gap:.25rem;margin-left:auto}
+  .code-tab{padding:.3rem .7rem;border-radius:4px;font-size:.75rem;font-weight:500;color:var(--text2);background:transparent;cursor:pointer}
+  .code-tab.active{background:var(--accent);color:#fff}
+  .code-body{flex:1;overflow:auto;padding:1rem 1.25rem}
+  .code-body pre{font-family:'JetBrains Mono','Fira Code',monospace;font-size:.8rem;line-height:1.6;color:var(--green);white-space:pre;tab-size:2}
+  .copy-btn{margin-left:.5rem}
+
+  /* Responsive */
+  @media(max-width:900px){
+    .app{flex-direction:column}
+    .sidebar{width:100%;min-width:0;max-height:40vh;border-right:none;border-bottom:1px solid var(--border)}
+    .code-panel{height:200px}
+  }
+
+  /* Item placement panel */
+  .placement{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+  .placement label{font-size:.75rem}
+
+  /* Presets */
+  .presets{display:flex;flex-wrap:wrap;gap:.4rem}
+  .preset-btn{padding:.35rem .6rem;font-size:.75rem;border-radius:6px;background:var(--surface2);color:var(--text2);border:1px solid var(--border);cursor:pointer}
+  .preset-btn:hover{border-color:var(--accent);color:var(--text)}
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⊞ <span>Grid</span></h1>
+  <span class="tag">CSS Grid Builder</span>
+</header>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">Quick Presets</div>
+      <div class="presets" id="presets"></div>
+    </div>
+
+    <!-- Grid Settings -->
+    <div class="section">
+      <div class="section-title">Grid Container</div>
+      <label>
+        Columns
+        <input type="text" id="cols" value="1fr 1fr 1fr" placeholder="e.g. 1fr 1fr 1fr">
+      </label>
+      <label>
+        Rows
+        <input type="text" id="rows" value="auto auto" placeholder="e.g. auto 1fr 2fr">
+      </label>
+      <div class="row-group">
+        <label>Gap (px)<input type="number" id="gap" value="12" min="0" max="100"></label>
+        <label>Col Gap<input type="number" id="colGap" value="" min="0" max="100" placeholder="same"></label>
+        <label>Row Gap<input type="number" id="rowGap" value="" min="0" max="100" placeholder="same"></label>
+      </div>
+      <label>
+        Justify Items
+        <select id="justifyItems">
+          <option value="stretch">stretch</option>
+          <option value="start">start</option>
+          <option value="center">center</option>
+          <option value="end">end</option>
+        </select>
+      </label>
+      <label>
+        Align Items
+        <select id="alignItems">
+          <option value="stretch">stretch</option>
+          <option value="start">start</option>
+          <option value="center">center</option>
+          <option value="end">end</option>
+        </select>
+      </label>
+      <label>
+        Canvas Size
+        <div class="row-group">
+          <input type="number" id="canvasW" value="600" min="200" max="1200" style="width:90px"> × 
+          <input type="number" id="canvasH" value="400" min="100" max="800" style="width:90px"> px
+        </div>
+      </label>
+    </div>
+
+    <!-- Items -->
+    <div class="section">
+      <div class="section-title">Grid Items</div>
+      <div class="btn-row">
+        <button class="btn-primary btn-sm" onclick="addItem()">+ Add Item</button>
+        <button class="btn-ghost btn-sm" onclick="clearItems()">Clear All</button>
+      </div>
+      <div class="item-list" id="itemList"></div>
+    </div>
+
+    <!-- Selected Item -->
+    <div class="section" id="itemPanel" style="display:none">
+      <div class="section-title">Selected Item: <span id="selName"></span></div>
+      <div class="placement">
+        <label>Col Start<input type="text" id="itemColStart" placeholder="auto"></label>
+        <label>Col End<input type="text" id="itemColEnd" placeholder="auto"></label>
+        <label>Row Start<input type="text" id="itemRowStart" placeholder="auto"></label>
+        <label>Row End<input type="text" id="itemRowEnd" placeholder="auto"></label>
+      </div>
+      <label>
+        Justify Self
+        <select id="itemJustify">
+          <option value="">inherit</option>
+          <option value="start">start</option>
+          <option value="center">center</option>
+          <option value="end">end</option>
+          <option value="stretch">stretch</option>
+        </select>
+      </label>
+      <label>
+        Align Self
+        <select id="itemAlign">
+          <option value="">inherit</option>
+          <option value="start">start</option>
+          <option value="center">center</option>
+          <option value="end">end</option>
+          <option value="stretch">stretch</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="canvas-wrap">
+      <div class="grid-canvas" id="gridCanvas"></div>
+    </div>
+    <div class="code-panel">
+      <div class="code-header">
+        <h3>Generated CSS</h3>
+        <div class="code-tabs">
+          <button class="code-tab active" data-tab="css" onclick="switchTab('css',this)">CSS</button>
+          <button class="code-tab" data-tab="html" onclick="switchTab('html',this)">HTML</button>
+        </div>
+        <button class="btn-ghost btn-sm copy-btn" onclick="copyCode()">📋 Copy</button>
+      </div>
+      <div class="code-body">
+        <pre id="codeOutput"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// State
+const COLORS = [
+  '#7c5cfc','#f87171','#34d399','#fbbf24','#60a5fa','#f472b6',
+  '#a78bfa','#fb923c','#2dd4bf','#e879f9','#38bdf8','#facc15'
+];
+let items = [];
+let selectedId = null;
+let currentTab = 'css';
+let itemCounter = 0;
+
+// Presets
+const presets = [
+  { name: 'Holy Grail', cols: '200px 1fr 200px', rows: 'auto 1fr auto', items: [
+    { name: 'Header', colStart: '1', colEnd: '4', rowStart: '1', rowEnd: '2' },
+    { name: 'Nav', colStart: '1', colEnd: '2', rowStart: '2', rowEnd: '3' },
+    { name: 'Main', colStart: '2', colEnd: '3', rowStart: '2', rowEnd: '3' },
+    { name: 'Aside', colStart: '3', colEnd: '4', rowStart: '2', rowEnd: '3' },
+    { name: 'Footer', colStart: '1', colEnd: '4', rowStart: '3', rowEnd: '4' },
+  ]},
+  { name: '12-Col', cols: 'repeat(12, 1fr)', rows: 'auto', items: [
+    { name: 'Full', colStart: '1', colEnd: '13', rowStart: '1', rowEnd: '2' },
+    { name: 'Half', colStart: '1', colEnd: '7', rowStart: '2', rowEnd: '3' },
+    { name: 'Half', colStart: '7', colEnd: '13', rowStart: '2', rowEnd: '3' },
+  ]},
+  { name: 'Dashboard', cols: '250px 1fr 1fr', rows: '60px 1fr 1fr', items: [
+    { name: 'TopBar', colStart: '1', colEnd: '4', rowStart: '1', rowEnd: '2' },
+    { name: 'Sidebar', colStart: '1', colEnd: '2', rowStart: '2', rowEnd: '4' },
+    { name: 'Card 1', colStart: '2', colEnd: '3', rowStart: '2', rowEnd: '3' },
+    { name: 'Card 2', colStart: '3', colEnd: '4', rowStart: '2', rowEnd: '3' },
+    { name: 'Main', colStart: '2', colEnd: '4', rowStart: '3', rowEnd: '4' },
+  ]},
+  { name: 'Gallery', cols: 'repeat(3, 1fr)', rows: 'repeat(3, 1fr)', items: [
+    { name: 'Featured', colStart: '1', colEnd: '3', rowStart: '1', rowEnd: '3' },
+    { name: 'Thumb 1', colStart: '3', colEnd: '4', rowStart: '1', rowEnd: '2' },
+    { name: 'Thumb 2', colStart: '3', colEnd: '4', rowStart: '2', rowEnd: '3' },
+    { name: 'Banner', colStart: '1', colEnd: '4', rowStart: '3', rowEnd: '4' },
+  ]},
+  { name: 'Cards', cols: 'repeat(auto-fill, minmax(200px, 1fr))', rows: 'auto', items: [
+    { name: 'Card 1' }, { name: 'Card 2' }, { name: 'Card 3' },
+    { name: 'Card 4' }, { name: 'Card 5' }, { name: 'Card 6' },
+  ]},
+  { name: 'Masonry', cols: 'repeat(3, 1fr)', rows: '100px 100px 100px 100px', items: [
+    { name: 'A', colStart: '1', colEnd: '2', rowStart: '1', rowEnd: '3' },
+    { name: 'B', colStart: '2', colEnd: '3', rowStart: '1', rowEnd: '2' },
+    { name: 'C', colStart: '3', colEnd: '4', rowStart: '1', rowEnd: '4' },
+    { name: 'D', colStart: '1', colEnd: '3', rowStart: '3', rowEnd: '5' },
+    { name: 'E', colStart: '3', colEnd: '4', rowStart: '4', rowEnd: '5' },
+  ]},
+];
+
+// Init presets
+const presetsEl = document.getElementById('presets');
+presets.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'preset-btn';
+  btn.textContent = p.name;
+  btn.onclick = () => loadPreset(i);
+  presetsEl.appendChild(btn);
+});
+
+function loadPreset(idx) {
+  const p = presets[idx];
+  document.getElementById('cols').value = p.cols;
+  document.getElementById('rows').value = p.rows;
+  items = [];
+  itemCounter = 0;
+  p.items.forEach(it => {
+    items.push({
+      id: ++itemCounter,
+      name: it.name,
+      color: COLORS[(itemCounter - 1) % COLORS.length],
+      colStart: it.colStart || '',
+      colEnd: it.colEnd || '',
+      rowStart: it.rowStart || '',
+      rowEnd: it.rowEnd || '',
+      justifySelf: '',
+      alignSelf: ''
+    });
+  });
+  selectedId = null;
+  render();
+}
+
+function addItem() {
+  const id = ++itemCounter;
+  items.push({
+    id, name: `Item ${id}`,
+    color: COLORS[(id - 1) % COLORS.length],
+    colStart: '', colEnd: '', rowStart: '', rowEnd: '',
+    justifySelf: '', alignSelf: ''
+  });
+  render();
+}
+
+function removeItem(id) {
+  items = items.filter(i => i.id !== id);
+  if (selectedId === id) selectedId = null;
+  render();
+}
+
+function clearItems() {
+  items = [];
+  selectedId = null;
+  itemCounter = 0;
+  render();
+}
+
+function selectItem(id) {
+  selectedId = selectedId === id ? null : id;
+  render();
+}
+
+function getSelected() {
+  return items.find(i => i.id === selectedId);
+}
+
+// Rendering
+function render() {
+  renderItemList();
+  renderCanvas();
+  renderItemPanel();
+  renderCode();
+}
+
+function renderItemList() {
+  const el = document.getElementById('itemList');
+  el.innerHTML = items.map(i => `
+    <div class="item-chip ${i.id === selectedId ? 'selected' : ''}" onclick="selectItem(${i.id})">
+      <span class="color" style="background:${i.color}"></span>
+      <span class="name">${i.name}</span>
+      <button onclick="event.stopPropagation();removeItem(${i.id})">×</button>
+    </div>
+  `).join('');
+}
+
+function renderCanvas() {
+  const canvas = document.getElementById('gridCanvas');
+  const cols = document.getElementById('cols').value || '1fr';
+  const rows = document.getElementById('rows').value || 'auto';
+  const gap = document.getElementById('gap').value || '0';
+  const colGap = document.getElementById('colGap').value;
+  const rowGap = document.getElementById('rowGap').value;
+  const ji = document.getElementById('justifyItems').value;
+  const ai = document.getElementById('alignItems').value;
+  const w = document.getElementById('canvasW').value;
+  const h = document.getElementById('canvasH').value;
+
+  canvas.style.gridTemplateColumns = cols;
+  canvas.style.gridTemplateRows = rows;
+  canvas.style.gap = gap + 'px';
+  if (colGap) canvas.style.columnGap = colGap + 'px';
+  else canvas.style.columnGap = '';
+  if (rowGap) canvas.style.rowGap = rowGap + 'px';
+  else canvas.style.rowGap = '';
+  canvas.style.justifyItems = ji;
+  canvas.style.alignItems = ai;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  canvas.style.padding = gap + 'px';
+
+  canvas.innerHTML = items.map(i => {
+    let style = `background:${i.color};`;
+    if (i.colStart) style += `grid-column-start:${i.colStart};`;
+    if (i.colEnd) style += `grid-column-end:${i.colEnd};`;
+    if (i.rowStart) style += `grid-row-start:${i.rowStart};`;
+    if (i.rowEnd) style += `grid-row-end:${i.rowEnd};`;
+    if (i.justifySelf) style += `justify-self:${i.justifySelf};`;
+    if (i.alignSelf) style += `align-self:${i.alignSelf};`;
+    const sel = i.id === selectedId ? ' selected' : '';
+    return `<div class="grid-item${sel}" style="${style}" onclick="selectItem(${i.id})"><span class="item-label">${i.name}</span></div>`;
+  }).join('');
+}
+
+function renderItemPanel() {
+  const panel = document.getElementById('itemPanel');
+  const item = getSelected();
+  if (!item) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  document.getElementById('selName').textContent = item.name;
+  document.getElementById('itemColStart').value = item.colStart || '';
+  document.getElementById('itemColEnd').value = item.colEnd || '';
+  document.getElementById('itemRowStart').value = item.rowStart || '';
+  document.getElementById('itemRowEnd').value = item.rowEnd || '';
+  document.getElementById('itemJustify').value = item.justifySelf || '';
+  document.getElementById('itemAlign').value = item.alignSelf || '';
+}
+
+function renderCode() {
+  const cols = document.getElementById('cols').value || '1fr';
+  const rows = document.getElementById('rows').value || 'auto';
+  const gap = document.getElementById('gap').value || '0';
+  const colGap = document.getElementById('colGap').value;
+  const rowGap = document.getElementById('rowGap').value;
+  const ji = document.getElementById('justifyItems').value;
+  const ai = document.getElementById('alignItems').value;
+
+  if (currentTab === 'css') {
+    let css = `.container {\n  display: grid;\n  grid-template-columns: ${cols};\n  grid-template-rows: ${rows};\n`;
+    if (colGap || rowGap) {
+      css += `  column-gap: ${colGap || gap}px;\n  row-gap: ${rowGap || gap}px;\n`;
+    } else {
+      css += `  gap: ${gap}px;\n`;
+    }
+    if (ji !== 'stretch') css += `  justify-items: ${ji};\n`;
+    if (ai !== 'stretch') css += `  align-items: ${ai};\n`;
+    css += `}\n`;
+
+    items.forEach(i => {
+      const cls = `.${i.name.toLowerCase().replace(/\s+/g, '-')}`;
+      let props = '';
+      if (i.colStart && i.colEnd) props += `  grid-column: ${i.colStart} / ${i.colEnd};\n`;
+      else if (i.colStart) props += `  grid-column-start: ${i.colStart};\n`;
+      else if (i.colEnd) props += `  grid-column-end: ${i.colEnd};\n`;
+      if (i.rowStart && i.rowEnd) props += `  grid-row: ${i.rowStart} / ${i.rowEnd};\n`;
+      else if (i.rowStart) props += `  grid-row-start: ${i.rowStart};\n`;
+      else if (i.rowEnd) props += `  grid-row-end: ${i.rowEnd};\n`;
+      if (i.justifySelf) props += `  justify-self: ${i.justifySelf};\n`;
+      if (i.alignSelf) props += `  align-self: ${i.alignSelf};\n`;
+      if (props) css += `\n${cls} {\n${props}}\n`;
+    });
+
+    document.getElementById('codeOutput').textContent = css;
+  } else {
+    let html = `<div class="container">\n`;
+    items.forEach(i => {
+      const cls = i.name.toLowerCase().replace(/\s+/g, '-');
+      html += `  <div class="${cls}">${i.name}</div>\n`;
+    });
+    html += `</div>`;
+    document.getElementById('codeOutput').textContent = html;
+  }
+}
+
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.code-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderCode();
+}
+
+function copyCode() {
+  const text = document.getElementById('codeOutput').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy', 1500);
+  });
+}
+
+// Input listeners
+['cols','rows','gap','colGap','rowGap','justifyItems','alignItems','canvasW','canvasH'].forEach(id => {
+  document.getElementById(id).addEventListener('input', render);
+});
+
+// Item placement listeners
+['itemColStart','itemColEnd','itemRowStart','itemRowEnd','itemJustify','itemAlign'].forEach(id => {
+  document.getElementById(id).addEventListener('input', function() {
+    const item = getSelected();
+    if (!item) return;
+    const map = { itemColStart:'colStart', itemColEnd:'colEnd', itemRowStart:'rowStart', itemRowEnd:'rowEnd', itemJustify:'justifySelf', itemAlign:'alignSelf' };
+    item[map[id]] = this.value;
+    renderCanvas();
+    renderCode();
+  });
+});
+
+// Add initial items
+for (let i = 0; i < 3; i++) addItem();
+render();
+</script>
+
+<!-- Tracking -->
+<script>
+(function() {
+  const site = 'grid';
+  const page = location.pathname || '/';
+  fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      metrics: [{
+        name: 'web_page_visits',
+        type: 'counter',
+        value: 1,
+        labels: { site, page }
+      }]
+    })
+  }).catch(() => {});
+})();
+</script>
+<script type="module">
+import { onLCP, onFCP, onTTFB, onINP, onCLS } from 'https://unpkg.com/web-vitals?module';
+const site = 'grid';
+const page = location.pathname || '/';
+function sendVital(name, value) {
+  fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      metrics: [{ name: `web_vitals_${name}`, type: 'histogram', value, labels: { site, page } }]
+    })
+  }).catch(() => {});
+}
+onLCP(({ value }) => sendVital('lcp', value));
+onFCP(({ value }) => sendVital('fcp', value));
+onTTFB(({ value }) => sendVital('ttfb', value));
+onINP(({ value }) => sendVital('inp', value));
+onCLS(({ value }) => sendVital('cls', value));
+</script>
+</body>
+</html>
